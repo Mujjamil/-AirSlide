@@ -1,8 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import Header from './components/Header';
 import Hero from './components/Hero';
-import Statement from './components/Statement';
 import GestureShowcase from './components/GestureShowcase';
 import HowItWorks from './components/HowItWorks';
 import LivePlayground from './components/LivePlayground';
@@ -10,7 +9,6 @@ import TechSpecs from './components/TechSpecs';
 import Footer from './components/Footer';
 import Viewer from './components/Viewer';
 import CameraFeed from './components/CameraFeed';
-import CustomCursor from './components/CustomCursor';
 import Toast from './components/Toast';
 import LoadingOverlay from './components/LoadingOverlay';
 import { PDFRenderer } from './services/pdfRenderer';
@@ -29,6 +27,7 @@ export default function App() {
 
   // Gesture & Camera states
   const [currentGesture, setCurrentGesture] = useState('none');
+  const [latchedGesture, setLatchedGesture] = useState('none');
   const [handDetected, setHandDetected] = useState(false);
   const [flashTrigger, setFlashTrigger] = useState(null);
   const [camVisible, setCamVisible] = useState(true);
@@ -38,6 +37,15 @@ export default function App() {
 
   // Active portal mount target: Viewer widget during presentation, LivePlayground otherwise
   const activeCameraMount = presentationOpen ? (viewerMount || playgroundMount) : playgroundMount;
+
+  // Move the same video and canvas so the running engine keeps its DOM references.
+  const [cameraHost] = useState(() => document.createElement('div'));
+  useLayoutEffect(() => {
+    if (!activeCameraMount) return;
+    cameraHost.className = 'absolute inset-0';
+    activeCameraMount.appendChild(cameraHost);
+    return () => cameraHost.remove();
+  }, [activeCameraMount]);
 
   // Service instances & element refs
   const pdfRendererRef = useRef(null);
@@ -60,15 +68,12 @@ export default function App() {
     }, 3200);
   }, []);
 
-  const triggerFlash = useCallback((icon, label, color) => {
-    setFlashTrigger({ id: Date.now(), icon, label, color });
-  }, []);
+
 
   // Handle gesture trigger from engine
   const handleGestureTrigger = useCallback(
     (gesture) => {
-      const meta = GESTURE_META[gesture] || GESTURE_META.none;
-      triggerFlash(meta.icon, meta.editorialAction || meta.label, meta.color);
+      setFlashTrigger({ id: Date.now(), gesture });
 
       setCurrentPage((prev) => {
         const total = totalPagesRef.current;
@@ -86,7 +91,7 @@ export default function App() {
         }
       });
     },
-    [triggerFlash]
+    []
   );
 
   // Helper to ensure MediaPipe CDN libraries are ready
@@ -103,7 +108,7 @@ export default function App() {
   const startCamera = async () => {
     try {
       setIsLoading(true);
-      setLoadingText('Initializing AI gesture vision…');
+      setLoadingText('Starting camera…');
 
       const isReady = await ensureMediaPipeReady();
       if (!isReady) {
@@ -128,9 +133,8 @@ export default function App() {
         const engine = new GestureEngine({
           videoElement: vidEl,
           canvasElement: canEl,
-          holdMs: 0, // Instant classification
-          cooldownMs: 1000,
           onHandDetected: (detected) => setHandDetected(detected),
+          onLatchChange: setLatchedGesture,
           onGestureChange: (g) => setCurrentGesture(g),
           onGesture: (g) => handleGestureTrigger(g),
         });
@@ -142,7 +146,6 @@ export default function App() {
       await gestureEngineRef.current.start();
       setIsCameraRunning(true);
       setIsLoading(false);
-      showToast('Camera active — raise your hand to command slides', 'success');
     } catch (err) {
       console.warn('Camera initiation failed:', err);
       setIsLoading(false);
@@ -157,7 +160,8 @@ export default function App() {
     setIsCameraRunning(false);
     setHandDetected(false);
     setCurrentGesture('none');
-    showToast('AI Camera feed stopped', 'info');
+    setLatchedGesture('none');
+    showToast('Camera off', 'info');
   };
 
   const toggleCamera = () => {
@@ -188,7 +192,7 @@ export default function App() {
         setLoadingText('Connecting to PPTX conversion server…');
         fileToRender = await convertPptxToPdf(selectedFile, (msg) => setLoadingText(msg));
       } else {
-        setLoadingText('Rasterizing PDF presentation vector layers…');
+        setLoadingText('Opening PDF…');
       }
 
       if (pdfRendererRef.current) {
@@ -221,6 +225,7 @@ export default function App() {
 
   // Presentation Mode toggles
   const handleLaunchPresentation = () => {
+    setFlashTrigger(null);
     setCamVisible(true); // ensure camera widget is visible
     setPresentationOpen(true);
     // Camera auto-starts via useEffect below (with 200ms delay for DOM to settle)
@@ -254,8 +259,7 @@ export default function App() {
 
 
   return (
-    <div className="relative min-h-screen bg-[#ECE8E1] text-[#121316] font-sans selection:bg-[#121316] selection:text-[#ECE8E1]">
-      <CustomCursor />
+    <div id="top">
 
       {/* Navigation Header */}
       <Header
@@ -270,7 +274,6 @@ export default function App() {
           onScrollToDemo={scrollToDemo}
         />
 
-        <Statement />
 
         <GestureShowcase onSimulateGesture={handleSimulateGesture} />
 
@@ -278,11 +281,13 @@ export default function App() {
 
         <LivePlayground
           setCameraMount={setPlaygroundMount}
-          videoRef={videoRef}
-          gestureCanvasRef={gestureCanvasRef}
+          viewerOpen={presentationOpen}
+
+
           isCameraRunning={isCameraRunning}
           onToggleCamera={toggleCamera}
           currentGesture={currentGesture}
+          latchedGesture={latchedGesture}
           handDetected={handDetected}
           currentPage={currentPage}
           totalPages={totalPages}
@@ -311,6 +316,7 @@ export default function App() {
           hasPdf={!!file}
           pdfFileName={file?.name}
           currentGesture={currentGesture}
+          latchedGesture={latchedGesture}
           handDetected={handDetected}
           flashTrigger={flashTrigger}
           camVisible={camVisible}
@@ -324,7 +330,7 @@ export default function App() {
       {activeCameraMount &&
         ReactDOM.createPortal(
           <CameraFeed videoRef={videoRef} canvasRef={gestureCanvasRef} />,
-          activeCameraMount
+          cameraHost
         )}
 
       {/* Global Utilities */}

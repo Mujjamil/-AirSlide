@@ -15,6 +15,7 @@ export default function Viewer({
   hasPdf,
   pdfFileName,
   currentGesture,
+  latchedGesture,
   handDetected,
   flashTrigger,
   camVisible,
@@ -137,7 +138,7 @@ export default function Viewer({
   };
 
   return (
-    <section className="fixed inset-0 z-50 bg-[#0A0B0D] flex flex-col overflow-hidden select-none">
+    <section className="viewer fixed inset-0 z-50 bg-[#040b16] flex flex-col overflow-hidden select-none">
       {/* Top Header Bar */}
       <TopBar
         currentPage={currentPage}
@@ -152,7 +153,7 @@ export default function Viewer({
       />
 
       {/* Main Slide Presentation Stage — fills all space between bars */}
-      <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+      <div className="slide-stage relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden">
         <div
           className={`relative w-full h-full flex items-center justify-center transition-transform duration-200 ${animClass}`}
         >
@@ -185,9 +186,11 @@ export default function Viewer({
 
       {/* Floating Camera Widget */}
       <CameraWidget
+        isCameraRunning={isCameraRunning}
         setCameraMount={setCameraMount}
         camVisible={camVisible}
         currentGesture={currentGesture}
+        latchedGesture={latchedGesture}
         handDetected={handDetected}
       />
     </section>

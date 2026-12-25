@@ -16,7 +16,7 @@ export default function CameraFeed({ videoRef, canvasRef, className = '' }) {
         width={320}
         height={240}
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full -scale-x-100 pointer-events-none"
+        className="absolute inset-0 w-full h-full object-cover -scale-x-100 pointer-events-none"
       />
     </div>
   );

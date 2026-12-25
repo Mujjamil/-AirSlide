@@ -1,3 +1,5 @@
+import ThemeToggle from './ThemeToggle';
+import {Brand} from './Header';
 import React from 'react';
 import { Camera, CameraOff, Maximize, Minimize, X } from 'lucide-react';
 
@@ -13,54 +15,38 @@ export default function TopBar({
   pdfFileName,
 }) {
   return (
-    <header className="fixed top-0 left-0 right-0 z-[150] flex items-center justify-between px-6 py-5 bg-gradient-to-b from-black/90 via-black/40 to-transparent pointer-events-none select-none transition-opacity duration-300">
+    <header className="fixed top-0 left-0 right-0 z-[150] flex items-center justify-between px-3 sm:px-6 py-5 bg-gradient-to-b from-black/90 via-black/40 to-transparent pointer-events-none select-none transition-opacity duration-300">
       {/* Brand & File metadata */}
       <div className="flex items-center gap-3 pointer-events-auto">
-        <div className="flex items-center gap-2">
-          <div className="w-5 h-5 flex items-center justify-center">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="1.8"
-              className="w-4 h-4"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <circle cx="12" cy="12" r="3" fill="white" />
-            </svg>
-          </div>
-          <span className="font-mono text-xs font-semibold tracking-widest uppercase text-white">
-            AirSlide
-          </span>
-        </div>
-
+        <Brand/>
         {pdfFileName && (
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-mono text-zinc-300">
+          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[11px]  text-zinc-300">
             <span className="truncate max-w-[200px]">{pdfFileName}</span>
           </div>
         )}
       </div>
 
       {/* Center Subtle Slide Counter */}
-      <div className="pointer-events-auto flex items-center gap-3 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md">
-        <span className="font-serif text-lg text-white font-normal">
+      <div className="page-counter pointer-events-auto flex items-center gap-3 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md">
+        <span className="text-lg text-white font-medium">
           {String(currentPage).padStart(2, '0')}
         </span>
-        <span className="text-zinc-600 font-mono text-xs">/</span>
-        <span className="font-mono text-xs text-zinc-400">
+        <span className="text-zinc-600  text-xs">/</span>
+        <span className=" text-xs text-zinc-400">
           {String(totalPages).padStart(2, '0')}
         </span>
       </div>
 
       {/* Right Controls */}
       <div className="flex items-center gap-2.5 pointer-events-auto">
+        <ThemeToggle />
         {/* Camera Toggle */}
         <button
           onClick={onToggleCam}
-          aria-label="Toggle Camera"
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono tracking-wider uppercase border transition-all backdrop-blur-md ${
+          aria-label="Toggle Camera" aria-pressed={isCameraRunning}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs    border transition-all backdrop-blur-md ${
             isCameraRunning
-              ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+              ? 'bg-sky-200/15 border-sky-200/40 text-sky-100'
               : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/20'
           }`}
         >
@@ -81,7 +67,7 @@ export default function TopBar({
         <button
           onClick={onClose}
           aria-label="Exit Presentation"
-          className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-mono uppercase tracking-wider text-zinc-200 hover:text-white transition-colors backdrop-blur-md"
+          className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs    text-zinc-200 hover:text-white transition-colors backdrop-blur-md"
         >
           <X className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Esc</span>

@@ -1,7 +1,5 @@
-/**
- * GestureEngine v2 — Instant detection mode
- * Powered by MediaPipe Hands & Camera Utils
- */
+import { classifyHand } from './handPose.js';
+
 export class GestureEngine {
   constructor({
     videoElement,
@@ -9,8 +7,9 @@ export class GestureEngine {
     onGesture,
     onGestureChange,
     onHandDetected,
-    holdMs = 0,
-    cooldownMs = 1000,
+    onLatchChange,
+    holdMs = 280,
+    cooldownMs = 420,
   }) {
     this.videoEl = videoElement;
     this.canvasEl = canvasElement;
@@ -18,6 +17,7 @@ export class GestureEngine {
     this.onGesture = onGesture;
     this.onGestureChange = onGestureChange;
     this.onHandDetected = onHandDetected;
+    this.onLatchChange = onLatchChange;
     this.holdMs = holdMs;
     this.cooldownMs = cooldownMs;
 
@@ -25,10 +25,19 @@ export class GestureEngine {
     this._camera = null;
     this._running = false;
 
+    this._resetTracking();
+  }
+
+  _resetTracking() {
     this._currentGesture = 'none';
-    this._gestureStartTime = null;
-    this._lastFireTime = 0;
+    this._readings = [];
+    this._lastFrame = null;
+    this._neutralSince = null;
+    this._neutralFrames = 0;
+    this._lastFireTime = -Infinity;
+    this._latched = 'none';
     this._handPresent = false;
+    this._lastHandTime = -Infinity;
   }
 
   setElements(videoElement, canvasElement) {
@@ -48,7 +57,15 @@ export class GestureEngine {
     if (!this.videoEl) throw new Error('Video element is not mounted yet. Retry after component renders.');
 
     this._running = true;
+    try {
+      await this._startCamera();
+    } catch (err) {
+      this.stop();
+      throw err;
+    }
+  }
 
+  async _startCamera() {
     this._hands = new window.Hands({
       locateFile: (file) =>
         `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`,
@@ -61,7 +78,10 @@ export class GestureEngine {
       minTrackingConfidence: 0.55,
     });
 
-    this._hands.onResults((results) => this._processResults(results));
+    const hands = this._hands;
+    hands.onResults(results => {
+      if (this._running && this._hands === hands) this._processResults(results);
+    });
 
     this._camera = new window.Camera(this.videoEl, {
       onFrame: async () => {
@@ -71,14 +91,16 @@ export class GestureEngine {
           } catch (_) {}
         }
       },
-      width: 320,
-      height: 240,
+      width: 640,
+      height: 480,
     });
 
     await this._camera.start();
   }
 
   stop() {
+    this._resetTracking();
+    if (this.ctx) this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
     this._running = false;
     if (this._camera) {
       try {
@@ -94,73 +116,83 @@ export class GestureEngine {
     }
   }
 
-  // Finger extension helper: true if tip is higher (smaller y) than MCP joint
-  _isExtended(lm, tip, mcp) {
-    return lm[tip].y < lm[mcp].y - 0.035;
+  _classify(landmarks) {
+    const video = this.videoEl;
+    const aspect = video?.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4/3;
+    return classifyHand(landmarks, aspect);
   }
 
-  // Classify landmarks → gesture string
-  _classify(lm) {
-    const thumb  = this._isExtended(lm, 4, 2);
-    const index  = this._isExtended(lm, 8, 5);
-    const middle = this._isExtended(lm, 12, 9);
-    const ring   = this._isExtended(lm, 16, 13);
-    const pinky  = this._isExtended(lm, 20, 17);
-
-    // Open palm: all five up
-    if (thumb && index && middle && ring && pinky) return 'next';
-
-    // Fist: all five down
-    if (!thumb && !index && !middle && !ring && !pinky) return 'prev';
-
-    // Index only up → first slide
-    if (!thumb && index && !middle && !ring && !pinky) return 'first';
-
-    // Thumb + pinky (call-me) → last slide
-    if (thumb && !index && !middle && !ring && pinky) return 'last';
-
-    return 'none';
+  _showGesture(gesture) {
+    if (gesture === this._currentGesture) return;
+    this._currentGesture = gesture;
+    this.onGestureChange?.(gesture);
   }
 
-  _processResults(results) {
-    this._drawOverlay(results);
-
-    const hasHand = !!(results.multiHandLandmarks?.length);
-
-    if (hasHand !== this._handPresent) {
-      this._handPresent = hasHand;
-      if (this.onHandDetected) this.onHandDetected(hasHand);
+  _processResults(results, now = performance.now()) {
+    const hand = results.multiHandLandmarks?.[0];
+    const hasHand = hand?.length === 21 && hand.every(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
+    this._drawOverlay(hasHand ? results : {});
+    // Smooth the indicator only. Missing frames never vote for a gesture.
+    if (hasHand) this._lastHandTime = now;
+    const present = now - this._lastHandTime < 150;
+    if (present !== this._handPresent) {
+      this._handPresent = present;
+      this.onHandDetected?.(present);
     }
 
-    if (!hasHand) {
-      if (this._currentGesture !== 'none') {
-        this._currentGesture = 'none';
-        this._gestureStartTime = null;
-        if (this.onGestureChange) this.onGestureChange('none');
+    const gesture = hasHand ? this._classify(hand) : 'none';
+    // Never carry a partial hold across a stalled camera or suspended tab.
+    if (this._lastFrame !== null && now - this._lastFrame > 250) {
+      this._readings = [];
+      this._neutralSince = null;
+      this._neutralFrames = 0;
+    }
+    this._lastFrame = now;
+
+    if (gesture === 'none') {
+      this._neutralSince ??= now;
+      this._neutralFrames++;
+      const neutralMs = now - this._neutralSince;
+      if (neutralMs >= 100) {
+        this._readings = [];
+        this._showGesture('none');
+      } else if (this._readings.length) {
+        this._readings.push({gesture, now});
+      }
+      // Require a real release before repeating the same command.
+      if (this._latched !== 'none' && this._neutralFrames >= 3 &&
+          neutralMs >= (hasHand ? 240 : 380)) {
+        this._latched = 'none';
+        this.onLatchChange?.('none');
       }
       return;
     }
 
-    const lm = results.multiHandLandmarks[0];
-    const gesture = this._classify(lm);
-    const now = Date.now();
+    const gap = this._neutralSince === null ? 0 : now - this._neutralSince;
+    this._neutralSince = null;
+    this._neutralFrames = 0;
+    const jump = gesture === 'first' || gesture === 'last';
+    const required = jump ? Math.max(500, this.holdMs) : this.holdMs;
 
-    if (gesture !== this._currentGesture) {
-      this._currentGesture = gesture;
-      this._gestureStartTime = gesture !== 'none' ? now : null;
-      if (this.onGestureChange) this.onGestureChange(gesture);
+    // Count recent evidence, including uncertain frames in the denominator.
+    // A different positive pose starts a fresh hold, never a blended command.
+    if (gap > 120 || this._readings[0]?.gesture !== gesture) this._readings = [];
+    const readings = this._readings;
+    readings.push({gesture, now});
+    while (readings[0].now < now - required - 250 || readings[0].gesture === 'none') {
+      readings.shift();
     }
-
-    if (gesture !== 'none' && this._gestureStartTime !== null) {
-      const heldLongEnough = (now - this._gestureStartTime) >= this.holdMs;
-      const cooledDown     = (now - this._lastFireTime)    >= this.cooldownMs;
-
-      if (heldLongEnough && cooledDown) {
-        this._lastFireTime = now;
-        this._gestureStartTime = null;
-        if (this.onGesture) this.onGesture(gesture);
-      }
-    }
+    const matches = readings.reduce((n, r) => n + Number(r.gesture === gesture), 0);
+    const elapsed = now - readings[0].now;
+    const support = matches / readings.length;
+    if (matches < 3 || elapsed < 100 || support < .7) return;
+    this._showGesture(gesture);
+    if (gesture === this._latched || elapsed < required || matches < 4 ||
+        support < (jump ? .85 : .7) || now - this._lastFireTime < this.cooldownMs) return;
+    this._latched = gesture;
+    this._lastFireTime = now;
+    this.onLatchChange?.(gesture);
+    this.onGesture?.(gesture);
   }
 
   _drawOverlay(results) {
@@ -186,8 +218,8 @@ export class GestureEngine {
     ];
 
     for (const lm of results.multiHandLandmarks) {
-      // Elegant bones with subtle champagne / metallic tone
-      this.ctx.strokeStyle = 'rgba(215, 205, 190, 0.82)';
+      // Match the blue hand guide in the camera panel.
+      this.ctx.strokeStyle = 'rgba(177, 216, 255, 0.82)';
       this.ctx.lineWidth = 1.75;
       this.ctx.lineCap = 'round';
       this.ctx.lineJoin = 'round';
@@ -210,14 +242,14 @@ export class GestureEngine {
         if (isFingertip) {
           this.ctx.beginPath();
           this.ctx.arc(x, y, 6, 0, Math.PI * 2);
-          this.ctx.strokeStyle = 'rgba(230, 220, 200, 0.45)';
+          this.ctx.strokeStyle = 'rgba(207, 232, 255, 0.45)';
           this.ctx.lineWidth = 1;
           this.ctx.stroke();
         }
 
         this.ctx.beginPath();
         this.ctx.arc(x, y, isFingertip ? 3.5 : 2.5, 0, Math.PI * 2);
-        this.ctx.fillStyle = isFingertip ? '#FFFFFF' : '#D6C8B5';
+        this.ctx.fillStyle = isFingertip ? '#FFFFFF' : '#BBDEFF';
         this.ctx.fill();
       }
     }

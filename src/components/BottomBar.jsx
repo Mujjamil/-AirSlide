@@ -24,7 +24,7 @@ export default function BottomBar({
         onClick={onPrev}
         disabled={currentPage <= 1}
         aria-label="Previous Slide"
-        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-mono uppercase tracking-wider text-zinc-200 disabled:opacity-20 disabled:cursor-not-allowed transition-all backdrop-blur-md shadow-lg"
+        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs    text-zinc-200 disabled:opacity-20 disabled:cursor-not-allowed transition-all backdrop-blur-md shadow-lg"
       >
         <ChevronLeft className="w-4 h-4" />
         <span className="hidden sm:inline">Prev</span>
@@ -44,7 +44,7 @@ export default function BottomBar({
         onClick={onNext}
         disabled={currentPage >= totalPages}
         aria-label="Next Slide"
-        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-mono uppercase tracking-wider text-zinc-200 disabled:opacity-20 disabled:cursor-not-allowed transition-all backdrop-blur-md shadow-lg"
+        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs    text-zinc-200 disabled:opacity-20 disabled:cursor-not-allowed transition-all backdrop-blur-md shadow-lg"
       >
         <span className="hidden sm:inline">Next</span>
         <ChevronRight className="w-4 h-4" />
@@ -54,7 +54,7 @@ export default function BottomBar({
       <button
         onClick={onClose}
         aria-label="Exit Presentation"
-        className="flex items-center gap-1 px-3 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs font-mono uppercase tracking-wider text-red-400 hover:text-red-300 transition-all backdrop-blur-md shadow-lg"
+        className="flex items-center gap-1 px-3 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs    text-red-400 hover:text-red-300 transition-all backdrop-blur-md shadow-lg"
       >
         <X className="w-4 h-4" />
         <span className="hidden md:inline">Exit</span>
