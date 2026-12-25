@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="starting">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,22 +18,54 @@
       content="Touchless presentation system powered by real-time AI hand gesture recognition. Present PDF and PowerPoint slides with your webcam."
     />
 
-    <!-- PDF.js CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script>
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    <link rel="preload" as="image" href="/src/presenter.webp" fetchpriority="high" />
+    <style>
+      html.starting { overflow: hidden; background: #030810 }
+      html.starting[data-theme="light"] { background: #f7faff }
+      #startup {
+        position: fixed; inset: 0; z-index: 2000; display: grid; place-content: center;
+        justify-items: center; color: #f5f9ff; font: 400 16px "Helvetica Neue", Helvetica, Arial, sans-serif;
+        background: radial-gradient(ellipse at 50% 115%, #426fa2, #0e2542 35%, #030810 75%);
+        transition: opacity .42s ease;
       }
-    </script>
-
-    <!-- MediaPipe CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+      [data-theme="light"] #startup {
+        color: #0b203d;
+        background: radial-gradient(ellipse at 50% 115%, #96c9ff, #dbeeff 39%, #f7faff 77%);
+      }
+      #startup .wordmark { display:flex; align-items:center; gap:.3em; font-size:clamp(36px,5vw,58px); letter-spacing:-.065em; line-height:1 }
+      #startup svg { width:1.14em; animation: turn 2s cubic-bezier(.65,0,.35,1) infinite }
+      #startup .track { width:100%; height:2px; margin-top:28px; border-radius:2px; background:currentColor; opacity:.75; overflow:hidden; background:color-mix(in srgb,currentColor 18%,transparent) }
+      #startup .track::before { content:""; display:block; height:100%; width:55%; background:linear-gradient(90deg,transparent,currentColor,transparent); animation:sweep 1.35s ease-in-out infinite }
+      #startup a { margin-top:24px; color:inherit; font-size:15px; text-decoration:underline }
+      #startup [hidden] { display:none }
+      #startup.leaving { opacity:0; pointer-events:none }
+      @keyframes turn { 0%,20% { transform:rotate(0) } 75%,100% { transform:rotate(90deg) } }
+      @keyframes sweep { from { transform:translateX(-110%) } to { transform:translateX(190%) } }
+      @media (prefers-reduced-motion:reduce) {
+        #startup svg, #startup .track::before {animation:none}
+        #startup {transition:none}
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="startup" role="status" aria-label="Loading AirSlide">
+      <div class="wordmark">
+        <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8">
+          <path d="M1 21h16L6 10M19 1v17L31 6M39 19H23l11 11M21 39V22L9 34"/>
+        </svg>AirSlide
+      </div>
+      <div class="track"></div>
+      <a href="" hidden>Taking too long? Reload AirSlide</a>
+      <noscript>Enable JavaScript to use AirSlide.</noscript>
+    </div>
+    <script>
+      // Keep recovery available even if the application bundle never arrives.
+      setTimeout(() => {
+        const retry = document.querySelector('#startup a');
+        if (retry) retry.hidden = false;
+      }, 12000);
+    </script>
+    <div id="root" inert></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

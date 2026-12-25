@@ -8,14 +8,24 @@ const features = [
 ];
 
 export default function Hero({onLaunchPresentation,onScrollToDemo}) {
-  const [index,setIndex] = useState(0);
+  const [rotation, setRotation] = useState(0);
+  const index = rotation % features.length;
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = window.setInterval(() => {
-      setIndex(current => (current + 1) % features.length);
-    }, 4000);
-    return () => window.clearInterval(timer);
+    let timer;
+    const begin = () => {
+      timer = window.setInterval(() => {
+        setRotation(current => current + 1);
+      }, 4000);
+    };
+    if (document.documentElement.classList.contains('starting')) {
+      document.addEventListener('airslide:ready', begin, { once: true });
+    } else begin();
+    return () => {
+      document.removeEventListener('airslide:ready', begin);
+      window.clearInterval(timer);
+    };
   }, []);
 
   return <section className="cover" aria-label="AirSlide overview">
@@ -27,7 +37,7 @@ export default function Hero({onLaunchPresentation,onScrollToDemo}) {
       </svg>
     </div>
     <div className="intro">
-      <div className="feature-stack">
+      <div className={rotation === 0 ? 'feature-stack first-view' : 'feature-stack'}>
         {features.map(([first, second, copy], i) => (
           <div key={first} aria-hidden={i !== index} className="feature-copy">
             <h1>{first}<br/>{second}</h1>

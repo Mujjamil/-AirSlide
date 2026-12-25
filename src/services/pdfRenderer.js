@@ -1,3 +1,5 @@
+import { loadPdfTools } from './libraries';
+
 /**
  * PDFRenderer service
  * Handles PDF loading via PDF.js and rendering to canvas with high DPR support.
@@ -17,9 +19,7 @@ export class PDFRenderer {
   }
 
   async load(file) {
-    if (!window.pdfjsLib) {
-      throw new Error('PDF.js library is not loaded. Please ensure the CDN script is included.');
-    }
+    await loadPdfTools();
 
     const arrayBuffer = await file.arrayBuffer();
     const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });

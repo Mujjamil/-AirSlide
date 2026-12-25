@@ -1,3 +1,4 @@
+import { loadCameraTools } from './services/libraries';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import Header from './components/Header';
@@ -94,26 +95,13 @@ export default function App() {
     []
   );
 
-  // Helper to ensure MediaPipe CDN libraries are ready
-  const ensureMediaPipeReady = async () => {
-    if (window.Hands && window.Camera) return true;
-    for (let i = 0; i < 20; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      if (window.Hands && window.Camera) return true;
-    }
-    return false;
-  };
-
   // Start Camera and Gesture Engine
   const startCamera = async () => {
     try {
       setIsLoading(true);
       setLoadingText('Starting camera…');
 
-      const isReady = await ensureMediaPipeReady();
-      if (!isReady) {
-        throw new Error('MediaPipe gesture vision models are still loading. Please try again.');
-      }
+      await loadCameraTools();
 
       // Ensure video element is available from ref or DOM portal
       let vidEl = videoRef.current || document.querySelector('video');
